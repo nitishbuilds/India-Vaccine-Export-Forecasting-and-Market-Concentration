@@ -174,3 +174,50 @@ def test_published_release():
     assert quality.period.tolist() == list(
         pd.period_range("2018-01", ledger[-1]["cutoff"], freq="M").astype(str)
     )
+
+
+def test_model_numbers_and_window_alignment():
+    """Read the generated Power Query rows back, independent of the build objects."""
+    import re
+    from zipfile import ZipFile
+    from xml.etree import ElementTree as ET
+    from src.workbook import NS
+
+    def rows(name):
+        table = ROOT / "powerbi/VaccineExports.SemanticModel/definition/tables" / (name + ".tmdl")
+        return [
+            json.loads("[" + s + "]")
+            for s in re.findall(r"^\s*\{([^{}]+)\},?$", table.read_text(encoding="utf8"), re.M)
+        ]
+
+    reviews = rows("Review")
+    concentration = pd.read_csv(ROOT / "reports/concentration.csv").set_index("period")
+    markets = rows("Markets")
+    ledger = json.loads((ROOT / "reports/ledger.json").read_text())
+    with ZipFile(ROOT / "reports/scenario.xlsx") as book:
+        sheet = ET.fromstring(book.read("xl/worksheets/sheet2.xml"))
+        for i, (period, country, fraction) in enumerate(markets, 6):
+
+            def cell(col):
+                return sheet.findtext(f'.//{NS}c[@r="{col}{i}"]/{NS}v')
+
+            assert (cell("B"), cell("C")) == (period, country)
+            assert float(cell("D")) == pytest.approx(fraction, abs=1e-9)
+    for ending, total, prior, delta, top5, hhi, leader in reviews:
+        compare = concentration.loc[ending]
+        assert [total, prior, delta, hhi] == pytest.approx(
+            [compare.amount, compare.base, compare.delta, compare.hhi]
+        )
+        selected = [(country, fraction) for period, country, fraction in markets if period == ending]
+        assert len(selected) == 10 and selected[0][0] == leader
+        assert sum(x[1] for x in selected[:5]) == pytest.approx(top5)
+    for row, issue in zip(rows("Steps"), ledger[-3:], strict=True):
+        assert row[:2] == [str(issue["h"]), issue["method"]]
+        assert row[2:5] == pytest.approx([issue["point"], issue["low"], issue["high"]])
+    checks = rows("Checks")
+    quality = pd.read_csv(ROOT / "reports/quality.csv")
+    for row, actual in zip(checks, quality.itertuples(), strict=True):
+        assert row[0] == actual.period and row[2] == actual.flags
+        assert row[3] == pytest.approx(actual.monthly_gap)
+    results = rows("Sources")
+    assert len({r[0] for r in results}) == len(results)

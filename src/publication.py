@@ -9,13 +9,15 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 
-fonts = Path(reportlab.__file__).parent / "fonts"
-pdfmetrics.registerFont(TTFont("Vera", str(fonts / "Vera.ttf")))
-pdfmetrics.registerFont(TTFont("Vera-Bold", str(fonts / "VeraBd.ttf")))
 from reportlab.lib.colors import HexColor
 from reportlab.lib.utils import simpleSplit
 
 from .powerbi import BLUE, INK, PAPER, RULE, RUST, SLATE
+
+
+fonts = Path(reportlab.__file__).parent / "fonts"
+pdfmetrics.registerFont(TTFont("Vera", str(fonts / "Vera.ttf")))
+pdfmetrics.registerFont(TTFont("Vera-Bold", str(fonts / "VeraBd.ttf")))
 
 
 def date_name(date):
@@ -40,10 +42,17 @@ def sides(x):
     return sorted(items, key=lambda pair: pair[1])
 
 
+def in_prose(name):
+    return "the Philippines" if name == "Philippines" else name
+
+
 def memo(file, x, forecasts, issued, gap):
     c = Canvas(str(file), pagesize=(612, 792), invariant=1)
     c.setTitle("India | Human vaccine export review")
     c.setAuthor("Trade analysis")
+    c.setCreator("India vaccine export review")
+    c.setSubject("Monthly trade decision for " + x["period"])
+    c.setDateFormatter(lambda *_: datetime.fromisoformat(issued).strftime("D:%Y%m%d%H%M%SZ"))
 
     def box(x, y, w, h, color):
         c.setFillColor(HexColor(color))
@@ -129,7 +138,12 @@ def memo(file, x, forecasts, issued, gap):
         f"Check {pairs[0][0]} and {pairs[1][0]} first. Recalculate their combined drag and compare it with",
         10,
     )
-    txt(54, 636, f"the gain in {pairs[-1][0]}. Revisit the plan if the new total falls outside its range.", 10)
+    txt(
+        54,
+        636,
+        f"the gain in {in_prose(pairs[-1][0])}. Revisit the plan if the new total falls outside its range.",
+        10,
+    )
     txt(42, 681, "Reading the figures", 11, INK, True)
     para(
         700,
@@ -179,7 +193,7 @@ Indian human vaccine export value {"fell" if x["growth"] < 0 else "rose"} **{abs
 
 ## What moved the total?
 
-Among matched destinations, {x["declines"]} declined and {x["rises"]} grew. The five largest declines totalled {x["top_drop"]:.2f} million out of {x["gross_drop"]:.2f} million in gross losses. {pairs[-1][0]} led the gains ({pairs[-1][1]:+.2f} million). Export values include re-exports. They cannot establish demand, production, doses or causes.
+Among matched destinations, {x["declines"]} declined and {x["rises"]} grew. The five largest declines totalled {x["top_drop"]:.2f} million out of {x["gross_drop"]:.2f} million in gross losses. {in_prose(pairs[-1][0])[0].upper() + in_prose(pairs[-1][0])[1:]} led the gains ({pairs[-1][1]:+.2f} million). Export values include re-exports. They cannot establish demand, production, doses or causes.
 
 | Matched contribution | Change, USD m |
 |---|---:|
@@ -189,15 +203,15 @@ A 30% reduction in {x["default"]} alone would remove **USD {x["value"] * 0.3:.2f
 
 ## Planning range
 
-Issued {date_name(issued)} using data retrieved through {date_name(retrieved)}. The last actual month is **{x["period"]}**. TradeStat lists {release} as its update date. Each row is one additional month from the last observation. USD millions throughout.
+Issued {date_name(issued)} using data retrieved through {date_name(retrieved)}. The last actual month is **{x["period"]}**. TradeStat lists {release} as its update date. Each row is one further month from the cutoff. USD millions throughout.
 
 | Target | At issue | Method | Estimate | Nominal 80% band | Hit rate | WAPE | Last WAPE | Year ago WAPE |
 |---|---|---|---:|---:|---:|---:|---:|---:|
 {table}
 
-The three-step band covered only {round(last["coverage"] * last["scored"])} of {last["scored"]} retrospective targets. {warning} The revised-history comparison covers January 2025 through October 2026. [Errors and MAE](reports/scores.csv) and the [issue ledger](reports/ledger.json) separate that exercise from subsequent releases.
+At three steps the selected method scored {next(r["wape"] for r in scores if r["h"] == 3 and r["selected"]):.2f}% WAPE against {next(r["wape"] for r in scores if r["h"] == 3 and r["method"] == "Last"):.2f}% for the last value. The three-step band covered only {round(last["coverage"] * last["scored"])} of {last["scored"]} retrospective targets. {warning} The revised-history comparison covers January 2025 through October 2026. [Errors and MAE](reports/scores.csv) and the [issue ledger](reports/ledger.json) separate that exercise from subsequent releases.
 
-**Next release** — compare the combined changes in {pairs[0][0]} and {pairs[1][0]} with the gain in {pairs[-1][0]}. Revisit the range when the new national figure falls outside it.
+**Next release** — compare the combined changes in {pairs[0][0]} and {pairs[1][0]} with the gain in {in_prose(pairs[-1][0])}. Revisit the range when the new national figure falls outside it.
 
 ## Data boundaries
 

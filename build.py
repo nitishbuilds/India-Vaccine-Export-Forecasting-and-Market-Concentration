@@ -110,7 +110,14 @@ def build(data, root=Path("."), rebuild=False):
     old = previous("ledger", [])
     last = previous("manifest", {})
     check(not last or (old and last["cutoff"] <= series.index[-1]), "Missing ledger or regressing cutoff")
-    lock = previous("selection", None) or select(series)
+    # A new annual cross-check may lag. Never lose a verified reference already used.
+    references = {x["request"][5:] for x in last.get("requests", []) if x["request"].startswith("wits-")}
+    check(references <= set(data["wits"]), "Previously verified WITS reference unavailable")
+    lock = previous("selection", None)
+    check(lock or not last, "Missing forecast selection")
+    if not lock:
+        lock = select(series)
+    check(lock["version"] == VERSION, "Review method version")
     fp = digest([data["records"], data["wits"], lock])
     unchanged = fp == last.get("fingerprint")
     if unchanged and not rebuild:
