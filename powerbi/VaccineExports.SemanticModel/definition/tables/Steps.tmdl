@@ -1,0 +1,86 @@
+table 'Steps'
+
+	/// Cards and errors default to step three.
+	measure 'Active step' = IF(ISFILTERED(Steps[Horizon]), SELECTEDVALUE(Steps[Horizon]), "3")
+
+	/// Estimate for the selected review window.
+	measure 'Estimate' = VAR h = [Active step] RETURN CALCULATE(MAX(Steps[PointValue]), Steps[Horizon] = h)
+		formatString: #,0.00
+
+	/// Range low for the selected review window.
+	measure 'Range low' = VAR h = [Active step] RETURN CALCULATE(MAX(Steps[LowerBound]), Steps[Horizon] = h)
+		formatString: #,0.00
+
+	/// Range high for the selected review window.
+	measure 'Range high' = VAR h = [Active step] RETURN CALCULATE(MAX(Steps[UpperBound]), Steps[Horizon] = h)
+		formatString: #,0.00
+
+	/// Chosen WAPE for the selected review window.
+	measure 'Chosen WAPE' = VAR h = [Active step] RETURN CALCULATE(MAX(Steps[Wape]), Steps[Horizon] = h)
+		formatString: 0.00%
+
+	/// Last WAPE for the selected review window.
+	measure 'Last WAPE' = VAR h = [Active step] RETURN CALCULATE(MAX(Steps[LastError]), Steps[Horizon] = h)
+		formatString: 0.00%
+
+	/// Year ago WAPE for the selected review window.
+	measure 'Year ago WAPE' = VAR h = [Active step] RETURN CALCULATE(MAX(Steps[AnnualError]), Steps[Horizon] = h)
+		formatString: 0.00%
+
+	/// Band coverage for the selected review window.
+	measure 'Band coverage' = VAR h = [Active step] RETURN CALCULATE(MAX(Steps[HitRate]), Steps[Horizon] = h)
+		formatString: 0.00%
+
+	column 'Horizon'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Horizon
+
+	column 'Method'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Method
+
+	column 'PointValue'
+		dataType: double
+		summarizeBy: none
+		sourceColumn: PointValue
+
+	column 'LowerBound'
+		dataType: double
+		summarizeBy: none
+		sourceColumn: LowerBound
+
+	column 'UpperBound'
+		dataType: double
+		summarizeBy: none
+		sourceColumn: UpperBound
+
+	column 'Wape'
+		dataType: double
+		summarizeBy: none
+		sourceColumn: Wape
+
+	column 'LastError'
+		dataType: double
+		summarizeBy: none
+		sourceColumn: LastError
+
+	column 'AnnualError'
+		dataType: double
+		summarizeBy: none
+		sourceColumn: AnnualError
+
+	column 'HitRate'
+		dataType: double
+		summarizeBy: none
+		sourceColumn: HitRate
+
+	partition 'Steps' = m
+		mode: import
+		source =
+				#table(type table [Horizon = text, Method = text, PointValue = nullable number, LowerBound = nullable number, UpperBound = nullable number, Wape = nullable number, LastError = nullable number, AnnualError = nullable number, HitRate = nullable number], {
+					{"1", "SES", 110.0432073607, 82.7602012065, 146.3969596769, 0.1945618628, 0.1945491138, 0.3200348163, 0.7272727273},
+					{"2", "Mean 6", 115.4883333333, 85.0541666667, 162.5925, 0.2061943447, 0.2262804551, 0.3200348163, 0.6818181818},
+					{"3", "Mean 6", 115.4883333333, 93.4683333333, 168.12, 0.2029110323, 0.2763895316, 0.3200348163, 0.6363636364}
+				})

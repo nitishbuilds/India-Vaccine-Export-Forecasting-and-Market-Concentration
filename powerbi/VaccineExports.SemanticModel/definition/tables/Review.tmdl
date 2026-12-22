@@ -1,0 +1,70 @@
+table 'Review'
+
+	/// With cleared slicers the latest comparable period is active.
+	measure 'Window end' = IF(NOT ISFILTERED(Review[Ending]), "2026-10", SELECTEDVALUE(Review[Ending]))
+
+	/// Exports for the selected review window.
+	measure 'Exports' = VAR w = [Window end] RETURN CALCULATE(MAX(Review[Total]), Review[Ending] = w)
+		formatString: #,0.00
+
+	/// Prior year for the selected review window.
+	measure 'Prior year' = VAR w = [Window end] RETURN CALCULATE(MAX(Review[Prior]), Review[Ending] = w)
+		formatString: #,0.00
+
+	/// Net change for the selected review window.
+	measure 'Net change' = VAR w = [Window end] RETURN CALCULATE(MAX(Review[Net]), Review[Ending] = w)
+		formatString: #,0.00
+
+	/// Top five for the selected review window.
+	measure 'Top five' = VAR w = [Window end] RETURN CALCULATE(MAX(Review[Five]), Review[Ending] = w)
+		formatString: 0.00%
+
+	/// HHI for the selected review window.
+	measure 'HHI' = VAR w = [Window end] RETURN CALCULATE(MAX(Review[Concentration]), Review[Ending] = w)
+		formatString: #,0.00
+
+	/// Leader name for the selected review window.
+	measure 'Leader name' = VAR w = [Window end] RETURN CALCULATE(MAX(Review[Leader]), Review[Ending] = w)
+
+	column 'Ending'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Ending
+
+	column 'Total'
+		dataType: double
+		summarizeBy: none
+		sourceColumn: Total
+
+	column 'Prior'
+		dataType: double
+		summarizeBy: none
+		sourceColumn: Prior
+
+	column 'Net'
+		dataType: double
+		summarizeBy: none
+		sourceColumn: Net
+
+	column 'Five'
+		dataType: double
+		summarizeBy: none
+		sourceColumn: Five
+
+	column 'Concentration'
+		dataType: double
+		summarizeBy: none
+		sourceColumn: Concentration
+
+	column 'Leader'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Leader
+
+	partition 'Review' = m
+		mode: import
+		source =
+				#table(type table [Ending = text, Total = nullable number, Prior = nullable number, Net = nullable number, Five = nullable number, Concentration = nullable number, Leader = text], {
+					{"2026-10", 1155.5, 1275.55, -120.05, 0.3061445262, 305.6671017848, "Nigeria"},
+					{"2025-12", 1567.34, 1094.35, 472.99, 0.3210981663, 367.7969586497, "Nigeria"}
+				})

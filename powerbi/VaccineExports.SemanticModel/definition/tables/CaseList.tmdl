@@ -1,0 +1,18 @@
+table 'CaseList'
+
+	/// National value for the selected review window.
+	measure 'National value' = IF(SELECTEDVALUE(CaseList[CaseName])="Published", [Exports], [Scenario total])
+		formatString: #,0.00
+
+	column 'CaseName'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: CaseName
+
+	partition 'CaseList' = m
+		mode: import
+		source =
+				#table(type table [CaseName = text], {
+					{"Published"},
+					{"Scenario"}
+				})

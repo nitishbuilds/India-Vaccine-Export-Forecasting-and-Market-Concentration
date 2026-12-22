@@ -1,0 +1,50 @@
+[
+  {
+    "issue": "2026-12-22T10:31:57+00:00",
+    "cutoff": "2026-10",
+    "fingerprint": "b0d9ebb18b0c97f5b4b1b6ad26e7dae3ead09f3567fb88174f45b854a20181c6",
+    "version": "1.0",
+    "h": 1,
+    "target": "2026-11",
+    "method": "SES",
+    "point": 110.04320736067997,
+    "low": 82.7602012064959,
+    "high": 146.39695967686362,
+    "support": 46,
+    "timing": "Elapsed estimate",
+    "coverage": 0.7272727272727273,
+    "scored": 22
+  },
+  {
+    "issue": "2026-12-22T10:31:57+00:00",
+    "cutoff": "2026-10",
+    "fingerprint": "b0d9ebb18b0c97f5b4b1b6ad26e7dae3ead09f3567fb88174f45b854a20181c6",
+    "version": "1.0",
+    "h": 2,
+    "target": "2026-12",
+    "method": "Mean 6",
+    "point": 115.48833333333333,
+    "low": 85.05416666666667,
+    "high": 162.5925,
+    "support": 46,
+    "timing": "Current month",
+    "coverage": 0.6818181818181818,
+    "scored": 22
+  },
+  {
+    "issue": "2026-12-22T10:31:57+00:00",
+    "cutoff": "2026-10",
+    "fingerprint": "b0d9ebb18b0c97f5b4b1b6ad26e7dae3ead09f3567fb88174f45b854a20181c6",
+    "version": "1.0",
+    "h": 3,
+    "target": "2027-01",
+    "method": "Mean 6",
+    "point": 115.48833333333333,
+    "low": 93.46833333333333,
+    "high": 168.11999999999998,
+    "support": 46,
+    "timing": "Forward forecast",
+    "coverage": 0.6363636363636364,
+    "scored": 22
+  }
+]

@@ -1,0 +1,46 @@
+table 'Bridge'
+
+	/// Contribution for the selected review window.
+	measure 'Contribution' = VAR w = [Window end] RETURN CALCULATE(SUM(Bridge[Change]), Bridge[Ending] = w)
+		formatString: #,0.00
+
+	column 'Ending'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Ending
+
+	column 'Market'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Market
+
+	column 'Change'
+		dataType: double
+		summarizeBy: none
+		sourceColumn: Change
+
+	partition 'Bridge' = m
+		mode: import
+		source =
+				#table(type table [Ending = text, Market = text, Change = nullable number], {
+					{"2026-10", "Nigeria", -59.29},
+					{"2026-10", "Bangladesh", -43.08},
+					{"2026-10", "Kenya", -41.64},
+					{"2026-10", "Pakistan", -38.67},
+					{"2026-10", "Brazil", -36.04},
+					{"2026-10", "Philippines", 43.9},
+					{"2026-10", "Turkey", 34.6},
+					{"2026-10", "Indonesia", 26.38},
+					{"2026-10", "Uganda", 15.25},
+					{"2026-10", "Burkina Faso", 13.29},
+					{"2025-12", "Iraq", -16.85},
+					{"2025-12", "Philippines", -15.23},
+					{"2025-12", "Brazil", -9.97},
+					{"2025-12", "Burkina Faso", -8.53},
+					{"2025-12", "Zambia", -8.14},
+					{"2025-12", "Nigeria", 92.42},
+					{"2025-12", "Bangladesh", 72.12},
+					{"2025-12", "Mexico", 53.99},
+					{"2025-12", "Niger", 46.59},
+					{"2025-12", "Indonesia", 38.68}
+				})

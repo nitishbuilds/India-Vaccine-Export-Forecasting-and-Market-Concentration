@@ -1,0 +1,60 @@
+table 'Outlook'
+
+	/// Index where the last actual month is 100.
+	measure 'Actual' = MAX(Outlook[Observed])
+		formatString: #,0.00
+
+	/// Index where the last actual month is 100.
+	measure 'Estimate index' = MAX(Outlook[Projected])
+		formatString: #,0.00
+
+	/// Index where the last actual month is 100.
+	measure 'Lower' = MAX(Outlook[P10])
+		formatString: #,0.00
+
+	/// Index where the last actual month is 100.
+	measure 'Upper' = MAX(Outlook[P90])
+		formatString: #,0.00
+
+	column 'Month'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Month
+
+	column 'Observed'
+		dataType: double
+		summarizeBy: none
+		sourceColumn: Observed
+
+	column 'Projected'
+		dataType: double
+		summarizeBy: none
+		sourceColumn: Projected
+
+	column 'P10'
+		dataType: double
+		summarizeBy: none
+		sourceColumn: P10
+
+	column 'P90'
+		dataType: double
+		summarizeBy: none
+		sourceColumn: P90
+
+	partition 'Outlook' = m
+		mode: import
+		source =
+				#table(type table [Month = text, Observed = nullable number, Projected = nullable number, P10 = nullable number, P90 = nullable number], {
+					{"2026-02", 102.5221061093, null, null, null},
+					{"2026-03", 118.4083601286, null, null, null},
+					{"2026-04", 115.7857717042, null, null, null},
+					{"2026-05", 144.0413987138, null, null, null},
+					{"2026-06", 124.7086012862, null, null, null},
+					{"2026-07", 107.4457395498, null, null, null},
+					{"2026-08", 116.6097266881, null, null, null},
+					{"2026-09", 103.4666398714, null, null, null},
+					{"2026-10", 100.0, 100.0, null, null},
+					{"2026-11", null, 110.5739623801, 83.1593661641, 147.1030543377},
+					{"2026-12", null, 116.0453510182, 85.4643957663, 163.3767081994},
+					{"2027-01", null, 116.0453510182, 93.9191452304, 168.9308681672}
+				})

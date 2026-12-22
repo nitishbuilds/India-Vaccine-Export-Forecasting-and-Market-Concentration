@@ -1,0 +1,23 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/report/2.1.0/schema.json",
+  "themeCollection": {
+    "customTheme": {
+      "name": "Trade.json",
+      "type": "RegisteredResources",
+      "reportVersionAtImport": "5.55"
+    }
+  },
+  "resourcePackages": [
+    {
+      "name": "RegisteredResources",
+      "type": "RegisteredResources",
+      "items": [
+        {
+          "name": "Trade.json",
+          "path": "Trade.json",
+          "type": "CustomTheme"
+        }
+      ]
+    }
+  ]
+}

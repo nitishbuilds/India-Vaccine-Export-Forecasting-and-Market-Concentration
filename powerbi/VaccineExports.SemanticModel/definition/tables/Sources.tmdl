@@ -1,0 +1,29 @@
+table 'Sources'
+
+	/// TradeStat less WITS in USD millions for full years.
+	measure 'Source difference' = CALCULATE(MAX(Sources[Gap]),TREATAS(VALUES(Checks[YearKey]),Sources[YearKey]))
+		formatString: 0.00000
+
+	column 'YearKey'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: YearKey
+
+	column 'Gap'
+		dataType: double
+		summarizeBy: none
+		sourceColumn: Gap
+
+	partition 'Sources' = m
+		mode: import
+		source =
+				#table(type table [YearKey = text, Gap = nullable number], {
+					{"2018", -2.03301},
+					{"2019", -1.27749},
+					{"2020", -1.04347},
+					{"2021", -0.29162},
+					{"2022", -0.27906},
+					{"2023", -0.82264},
+					{"2024", 17.19455},
+					{"2025", -0.04382}
+				})

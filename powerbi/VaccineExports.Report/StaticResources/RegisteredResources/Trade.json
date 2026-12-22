@@ -1,0 +1,16 @@
+{
+  "name": "Trade",
+  "background": "#FCFBF7",
+  "foreground": "#20242B",
+  "tableAccent": "#24539B",
+  "dataColors": [
+    "#24539B",
+    "#B34B25",
+    "#586574",
+    "#20242B",
+    "#DADDE1"
+  ],
+  "good": "#24539B",
+  "bad": "#B34B25",
+  "neutral": "#586574"
+}

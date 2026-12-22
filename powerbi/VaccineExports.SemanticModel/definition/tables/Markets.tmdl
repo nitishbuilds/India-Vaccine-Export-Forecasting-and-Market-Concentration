@@ -1,0 +1,58 @@
+table 'Markets'
+
+	/// Share for the selected review window.
+	measure 'Share' = VAR w = [Window end] RETURN CALCULATE(MAX(Markets[Fraction]), Markets[Ending] = w)
+		formatString: 0.00%
+
+	/// Ranking selections never change the national denominator.
+	measure 'Selected share' = VAR dest = [Focus] RETURN CALCULATE([Share], REMOVEFILTERS(Markets[Destination]), Markets[Destination] = dest)
+		formatString: 0.00%
+
+	/// Exposure for the selected review window.
+	measure 'Exposure' = IF(NOT ISBLANK([Selected share]) && NOT ISBLANK([Rate]), ROUND([Exports]*[Selected share], 2)*[Rate])
+		formatString: #,0.00
+
+	/// Scenario total for the selected review window.
+	measure 'Scenario total' = IF(NOT ISBLANK([Exposure]), [Exports]-[Exposure])
+		formatString: #,0.00
+
+	column 'Ending'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Ending
+
+	column 'Destination'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Destination
+
+	column 'Fraction'
+		dataType: double
+		summarizeBy: none
+		sourceColumn: Fraction
+
+	partition 'Markets' = m
+		mode: import
+		source =
+				#table(type table [Ending = text, Destination = text, Fraction = nullable number], {
+					{"2026-10", "Nigeria", 0.0681609693},
+					{"2026-10", "Indonesia", 0.0650281264},
+					{"2026-10", "Turkey", 0.0626135872},
+					{"2026-10", "Philippines", 0.0597144093},
+					{"2026-10", "DR Congo", 0.050627434},
+					{"2026-10", "Pakistan", 0.0424058849},
+					{"2026-10", "Bangladesh", 0.0349891822},
+					{"2026-10", "Mexico", 0.0322198183},
+					{"2026-10", "Iran", 0.0293985288},
+					{"2026-10", "Uganda", 0.0287927304},
+					{"2025-12", "Nigeria", 0.1012288336},
+					{"2025-12", "Pakistan", 0.0608865977},
+					{"2025-12", "Bangladesh", 0.0605867266},
+					{"2025-12", "DR Congo", 0.0525731494},
+					{"2025-12", "Kenya", 0.0458228591},
+					{"2025-12", "Indonesia", 0.0455995508},
+					{"2025-12", "Brazil", 0.0436599589},
+					{"2025-12", "Mexico", 0.0434366506},
+					{"2025-12", "Niger", 0.0374711294},
+					{"2025-12", "Iran", 0.0319011829}
+				})

@@ -1,0 +1,28 @@
+table 'Choice'
+
+	/// The leading destination is the default. Multiple choices give a blank.
+	measure 'Focus' = IF(ISFILTERED(Choice[Destination]), SELECTEDVALUE(Choice[Destination]), [Leader name])
+
+	column 'Destination'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Destination
+
+	partition 'Choice' = m
+		mode: import
+		source =
+				#table(type table [Destination = text], {
+					{"Bangladesh"},
+					{"Brazil"},
+					{"DR Congo"},
+					{"Indonesia"},
+					{"Iran"},
+					{"Kenya"},
+					{"Mexico"},
+					{"Niger"},
+					{"Nigeria"},
+					{"Pakistan"},
+					{"Philippines"},
+					{"Turkey"},
+					{"Uganda"}
+				})
