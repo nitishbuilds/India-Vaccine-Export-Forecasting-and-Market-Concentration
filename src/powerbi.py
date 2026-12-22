@@ -498,9 +498,7 @@ class Page:
         )
 
 
-def report(folder, p, s, q, a, scores, errors, forecasts, ledger, release):
-    model = Model(folder / MODEL)
-    semantic(model, p, s, q, a, scores, errors, forecasts, ledger)
+def report_metadata(folder):
     root = folder / REPORT / "definition"
     write(
         folder / (PROJECT + ".pbip"),
@@ -512,6 +510,8 @@ def report(folder, p, s, q, a, scores, errors, forecasts, ledger, release):
         dict(version="4.0", datasetReference={"byPath": {"path": "../" + MODEL}}),
         "item/report/definitionProperties/2.0.0",
     )
+    # PBIR stores the report format version separately from the project link version.
+    write(root / "version.json", {"version": "2.0.0"}, DEF + "versionMetadata/1.0.0")
     theme = "Trade.json"
     write(
         root.parent / "StaticResources" / "RegisteredResources" / theme,
@@ -537,6 +537,13 @@ def report(folder, p, s, q, a, scores, errors, forecasts, ledger, release):
         ),
         DEF + "report/2.1.0",
     )
+    return root
+
+
+def report(folder, p, s, q, a, scores, errors, forecasts, ledger, release):
+    model = Model(folder / MODEL)
+    semantic(model, p, s, q, a, scores, errors, forecasts, ledger)
+    root = report_metadata(folder)
     pages = [
         Page(model, root, title)
         for title in [

@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import re
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -12,7 +13,7 @@ import pandas as pd
 
 from src.analysis import calculate
 from src.forecast import VERSION, analyse, select, update_ledger
-from src.powerbi import MODEL, REPORT, report, write
+from src.powerbi import BASE, DEF, MODEL, PROJECT, REPORT, report, write
 from src.publication import memo, readme
 from src.source import check, collect, digest
 from src.workbook import NS, populate
@@ -69,33 +70,99 @@ def validate(root):
             and abs(float(value("F10")) - float(value("F6")) + float(value("F9"))) < 1e-6,
             "Workbook mismatch",
         )
-    bi = root / "powerbi"
-    path = json.loads((bi / "VaccineExports.pbip").read_text())["artifacts"][0]["report"]["path"]
-    model = json.loads((bi / path / "definition.pbir").read_text())["datasetReference"]["byPath"]["path"]
+    validate_powerbi(root / "powerbi")
+
+
+def metadata(path, schema, version=None):
+    # Check the generated format offline, including files missing from the directory.
+    check(path.is_file(), f"Missing Power BI file: {path}")
+    try:
+        doc = json.loads(path.read_text(encoding="utf8"))
+    except ValueError as exc:
+        raise ValueError(f"Invalid Power BI JSON: {path}") from exc
     check(
-        path == REPORT and model == "../" + MODEL and (bi / path / model / "definition.pbism").exists(),
-        "PBIP references",
+        isinstance(doc, dict) and doc.get("$schema") == BASE + schema + "/schema.json",
+        f"Invalid Power BI schema: {path}",
     )
-    pages = bi / path / "definition/pages"
-    order = json.loads((pages / "pages.json").read_text())["pageOrder"]
-    check(len(set(order)) == 4, "Page count")
+    if version is not None:
+        check(doc.get("version") == version, f"Unsupported Power BI version: {path}")
+    return doc
+
+
+def validate_powerbi(bi):
+    project = metadata(bi / f"{PROJECT}.pbip", "pbip/pbipProperties/1.0.0", "1.0")
+    check(project.get("artifacts") == [{"report": {"path": REPORT}}], "Invalid PBIP report path")
+    link = metadata(bi / REPORT / "definition.pbir", "item/report/definitionProperties/2.0.0", "4.0")
+    check(link.get("datasetReference") == {"byPath": {"path": "../" + MODEL}}, "Invalid PBIR model path")
+    metadata(bi / MODEL / "definition.pbism", "item/semanticModel/definitionProperties/1.0.0", "4.0")
+    model = bi / MODEL / "definition"
+    check((model / "database.tmdl").is_file() and (model / "model.tmdl").is_file(), "Missing TMDL definition")
+    names = re.findall(r"^ref table '([^']+)'$", (model / "model.tmdl").read_text(encoding="utf8"), re.M)
+    tables = {f.stem: f.read_text(encoding="utf8") for f in (model / "tables").glob("*.tmdl")}
+    check(names and set(names) == tables.keys() and len(names) == len(tables), "Invalid TMDL table references")
+
+    definition = bi / REPORT / "definition"
+    version = metadata(definition / "version.json", DEF + "versionMetadata/1.0.0", "2.0.0")
+    check(set(version) == {"$schema", "version"}, "Unexpected fields in version.json")
+    report_doc = metadata(definition / "report.json", DEF + "report/2.1.0")
+    theme = report_doc.get("themeCollection", {}).get("customTheme", {})
+    package = "RegisteredResources"
+    check(theme.get("type") == package and theme.get("name") == "Trade.json", "Invalid report theme")
+    item = {"name": theme["name"], "path": theme["name"], "type": "CustomTheme"}
+    check(
+        any(
+            p.get("name") == p.get("type") == package and item in p.get("items", [])
+            for p in report_doc.get("resourcePackages", [])
+        ),
+        "Missing theme registration",
+    )
+    resource = bi / REPORT / "StaticResources" / package / theme["name"]
+    check(
+        resource.is_file() and json.loads(resource.read_text(encoding="utf8")).get("name"),
+        "Missing report theme",
+    )
+
+    pages = definition / "pages"
+    index = metadata(pages / "pages.json", DEF + "pagesMetadata/1.0.0")
+    order = index.get("pageOrder", [])
+    check(
+        len(order) == 4
+        and set(order) == {p.name for p in pages.iterdir() if p.is_dir()}
+        and len(set(order)) == 4
+        and index.get("activePageName") in order,
+        "Invalid page index",
+    )
     for page in order:
+        info = metadata(pages / page / "page.json", DEF + "page/2.0.0")
+        check(
+            info.get("name") == page and info.get("displayName") and info.get("displayOption") == "FitToPage",
+            f"Invalid page metadata: {page}",
+        )
         boxes = []
         types = []
-        for file in (pages / page).glob("visuals/*/visual.json"):
-            doc = json.loads(file.read_text(encoding="utf8"))
+        for folder in (pages / page / "visuals").iterdir():
+            if not folder.is_dir():
+                continue
+            doc = metadata(folder / "visual.json", DEF + "visualContainer/2.1.0")
+            check(doc.get("name") == folder.name, f"Invalid visual identity: {folder.name}")
             b = doc["position"]
             x, y = b["x"], b["y"]
             w, h = x + b["width"], y + b["height"]
-            check(0 <= x < w <= 1360 and 0 <= y < h <= 790, "Bounds")
+            check(0 <= x < w <= info["width"] and 0 <= y < h <= info["height"], "Bounds")
             check(all(x >= c or y >= d or w <= a or h <= b0 for a, b0, c, d in boxes), "Overlap")
             boxes.append((x, y, w, h))
             types.append(doc["visual"]["visualType"])
             for group in doc["visual"].get("query", {}).get("queryState", {}).values():
                 for proj in group["projections"]:
                     table, key = proj["queryRef"].split(".")
-                    tmdl = (bi / MODEL / "definition/tables" / f"{table}.tmdl").read_text(encoding="utf8")
-                    check(f"'{key}'" in tmdl, "Unresolved field")
+                    kind, field = next(iter(proj["field"].items()))
+                    check(
+                        kind in ("Column", "Measure")
+                        and field["Expression"]["SourceRef"]["Entity"] == table
+                        and field["Property"] == key
+                        and f"\t{kind.lower()} '{key}'" in tables.get(table, ""),
+                        f"Unresolved field: {table}.{key}",
+                    )
         check({"pageNavigator", "actionButton", "slicer", "card"} <= set(types), "Missing controls")
 
 

@@ -28,11 +28,22 @@ jobs:
           set -o pipefail
           python build.py --refresh | tee -a "$GITHUB_STEP_SUMMARY"
           python -m pytest -q
+      - name: Check staged Power BI archive
+        run: |
+          git add -- reports powerbi README.md
+          set -o pipefail
+          snapshot=$(mktemp -d)
+          git archive "$(git write-tree)" powerbi | tar -x -C "$snapshot"
+          python - "$snapshot/powerbi" <<'PYTHON'
+          import sys
+          from pathlib import Path
+          from build import validate_powerbi
+          validate_powerbi(Path(sys.argv[1]))
+          PYTHON
       - name: Publish validated analytics
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git add -- reports powerbi README.md
           if git diff --cached --quiet; then exit 0; fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
