@@ -1,0 +1,45 @@
+name: Monthly export review
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '27 5 * * 2'
+permissions:
+  contents: write
+  pull-requests: write
+concurrency:
+  group: export-release
+  cancel-in-progress: false
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - run: python -m pytest -q
+      - name: Retrieve and validate the complete release
+        run: |
+          set -o pipefail
+          python build.py --refresh | tee -a "$GITHUB_STEP_SUMMARY"
+          python -m pytest -q
+      - name: Publish validated analytics
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add -- reports powerbi README.md
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Refresh verified export review"
+          gh auth setup-git
+          if ! git push origin HEAD:main; then
+            branch="review/release-$GITHUB_RUN_ID"
+            git push origin HEAD:"$branch"
+            gh pr create --base main --head "$branch" --title "Update monthly export review" --body "Validated release. The published snapshot changes after merge."
+          fi
