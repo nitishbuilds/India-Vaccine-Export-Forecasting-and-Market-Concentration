@@ -1,30 +1,30 @@
 table 'Review'
 
 	/// With cleared slicers the latest comparable period is active.
-	measure 'Window end' = IF(NOT ISFILTERED(Review[Ending]), "2026-10", SELECTEDVALUE(Review[Ending]))
+	measure 'Window end' = IF(ISFILTERED('Review'[Ending]), SELECTEDVALUE('Review'[Ending]), MAX('Review'[Ending]))
 
 	/// Exports for the selected review window.
-	measure 'Exports' = VAR w = [Window end] RETURN CALCULATE(MAX(Review[Total]), Review[Ending] = w)
+	measure 'Exports' = VAR w = [Window end] RETURN CALCULATE(MAX('Review'[Total]), 'Review'[Ending] = w)
 		formatString: #,0.00
 
 	/// Prior year for the selected review window.
-	measure 'Prior year' = VAR w = [Window end] RETURN CALCULATE(MAX(Review[Prior]), Review[Ending] = w)
+	measure 'Prior year' = VAR w = [Window end] RETURN CALCULATE(MAX('Review'[Prior]), 'Review'[Ending] = w)
 		formatString: #,0.00
 
 	/// Net change for the selected review window.
-	measure 'Net change' = VAR w = [Window end] RETURN CALCULATE(MAX(Review[Net]), Review[Ending] = w)
+	measure 'Net change' = VAR w = [Window end] RETURN CALCULATE(MAX('Review'[Net]), 'Review'[Ending] = w)
 		formatString: #,0.00
 
 	/// Top five for the selected review window.
-	measure 'Top five' = VAR w = [Window end] RETURN CALCULATE(MAX(Review[Five]), Review[Ending] = w)
+	measure 'Top five' = VAR w = [Window end] RETURN CALCULATE(MAX('Review'[Five]), 'Review'[Ending] = w)
 		formatString: 0.00%
 
 	/// HHI for the selected review window.
-	measure 'HHI' = VAR w = [Window end] RETURN CALCULATE(MAX(Review[Concentration]), Review[Ending] = w)
+	measure 'HHI' = VAR w = [Window end] RETURN CALCULATE(MAX('Review'[Concentration]), 'Review'[Ending] = w)
 		formatString: #,0.00
 
 	/// Leader name for the selected review window.
-	measure 'Leader name' = VAR w = [Window end] RETURN CALCULATE(MAX(Review[Leader]), Review[Ending] = w)
+	measure 'Leader name' = VAR w = [Window end] RETURN CALCULATE(MAX('Review'[Leader]), 'Review'[Ending] = w)
 
 	column 'Ending'
 		dataType: string

@@ -5,6 +5,7 @@ import json
 import re
 import tempfile
 from datetime import datetime, timezone
+from graphlib import TopologicalSorter
 from pathlib import Path
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
@@ -89,6 +90,39 @@ def metadata(path, schema, version=None):
     return doc
 
 
+def validate_dax(tables):
+    """Check references in the generator's single-line DAX measures before publication."""
+    columns = {name: set(re.findall(r"^\tcolumn '([^']+)'", text, re.M)) for name, text in tables.items()}
+    names = {name.casefold() for name in columns}
+    measures = {}
+    for text in tables.values():
+        for name, expression in re.findall(r"^\tmeasure '([^']+)' = (.+)$", text, re.M):
+            check(name not in measures, f"Duplicate measure: {name}")
+            measures[name] = expression
+
+    # Ignore quoted string literals. Table references use 'Table'[Column], measures use [Name].
+    tokens = re.compile(r"'([^']+)'(?:\[([^]]+)\])?|\[([^]]+)\]|(\w+)")
+    graph = TopologicalSorter()
+    for name, expression in measures.items():
+        dependencies = set()
+        code = re.sub(r'"(?:[^"]|"")*"', "", expression)
+        for match in tokens.finditer(code):
+            table, column, measure, word = match.groups()
+            if table:
+                check(table in columns, f"{name}: unknown table {table}")
+                check(not column or column in columns[table], f"{name}: unknown column {table}[{column}]")
+            elif measure:
+                check(measure in measures, f"{name}: unknown measure [{measure}]")
+                dependencies.add(measure)
+            else:
+                check(
+                    word.casefold() not in names and not code.startswith("[", match.end()),
+                    f"{name}: unquoted DAX table {word}",
+                )
+        graph.add(name, *dependencies)
+    graph.prepare()
+
+
 def validate_powerbi(bi):
     project = metadata(bi / f"{PROJECT}.pbip", "pbip/pbipProperties/1.0.0", "1.0")
     check(project.get("artifacts") == [{"report": {"path": REPORT}}], "Invalid PBIP report path")
@@ -101,6 +135,7 @@ def validate_powerbi(bi):
     tables = {f.stem: f.read_text(encoding="utf8") for f in (model / "tables").glob("*.tmdl")}
     check(names and set(names) == tables.keys() and len(names) == len(tables), "Invalid TMDL table references")
 
+    validate_dax(tables)
     definition = bi / REPORT / "definition"
     version = metadata(definition / "version.json", DEF + "versionMetadata/1.0.0", "2.0.0")
     check(set(version) == {"$schema", "version"}, "Unexpected fields in version.json")

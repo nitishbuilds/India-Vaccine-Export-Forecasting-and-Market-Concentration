@@ -1,7 +1,7 @@
 table 'Sources'
 
-	/// TradeStat less WITS in USD millions for full years.
-	measure 'Source difference' = CALCULATE(MAX(Sources[Gap]),TREATAS(VALUES(Checks[YearKey]),Sources[YearKey]))
+	/// Intersect the selected years with the axis year for each TradeStat less WITS gap.
+	measure 'Source difference' = CALCULATE(MAX('Sources'[Gap]), KEEPFILTERS(TREATAS(VALUES('Checks'[YearKey]), 'Sources'[YearKey])))
 		formatString: 0.00000
 
 	column 'YearKey'

@@ -1,34 +1,34 @@
 table 'Steps'
 
 	/// Cards and errors default to step three.
-	measure 'Active step' = IF(ISFILTERED(Steps[Horizon]), SELECTEDVALUE(Steps[Horizon]), "3")
+	measure 'Active step' = IF(ISFILTERED('Steps'[Horizon]), SELECTEDVALUE('Steps'[Horizon]), "3")
 
 	/// Estimate for the selected review window.
-	measure 'Estimate' = VAR h = [Active step] RETURN CALCULATE(MAX(Steps[PointValue]), Steps[Horizon] = h)
+	measure 'Estimate' = VAR h = [Active step] RETURN CALCULATE(MAX('Steps'[PointValue]), 'Steps'[Horizon] = h)
 		formatString: #,0.00
 
 	/// Range low for the selected review window.
-	measure 'Range low' = VAR h = [Active step] RETURN CALCULATE(MAX(Steps[LowerBound]), Steps[Horizon] = h)
+	measure 'Range low' = VAR h = [Active step] RETURN CALCULATE(MAX('Steps'[LowerBound]), 'Steps'[Horizon] = h)
 		formatString: #,0.00
 
 	/// Range high for the selected review window.
-	measure 'Range high' = VAR h = [Active step] RETURN CALCULATE(MAX(Steps[UpperBound]), Steps[Horizon] = h)
+	measure 'Range high' = VAR h = [Active step] RETURN CALCULATE(MAX('Steps'[UpperBound]), 'Steps'[Horizon] = h)
 		formatString: #,0.00
 
 	/// Chosen WAPE for the selected review window.
-	measure 'Chosen WAPE' = VAR h = [Active step] RETURN CALCULATE(MAX(Steps[Wape]), Steps[Horizon] = h)
+	measure 'Chosen WAPE' = VAR h = [Active step] RETURN CALCULATE(MAX('Steps'[Wape]), 'Steps'[Horizon] = h)
 		formatString: 0.00%
 
 	/// Last WAPE for the selected review window.
-	measure 'Last WAPE' = VAR h = [Active step] RETURN CALCULATE(MAX(Steps[LastError]), Steps[Horizon] = h)
+	measure 'Last WAPE' = VAR h = [Active step] RETURN CALCULATE(MAX('Steps'[LastError]), 'Steps'[Horizon] = h)
 		formatString: 0.00%
 
 	/// Year ago WAPE for the selected review window.
-	measure 'Year ago WAPE' = VAR h = [Active step] RETURN CALCULATE(MAX(Steps[AnnualError]), Steps[Horizon] = h)
+	measure 'Year ago WAPE' = VAR h = [Active step] RETURN CALCULATE(MAX('Steps'[AnnualError]), 'Steps'[Horizon] = h)
 		formatString: 0.00%
 
 	/// Band coverage for the selected review window.
-	measure 'Band coverage' = VAR h = [Active step] RETURN CALCULATE(MAX(Steps[HitRate]), Steps[Horizon] = h)
+	measure 'Band coverage' = VAR h = [Active step] RETURN CALCULATE(MAX('Steps'[HitRate]), 'Steps'[Horizon] = h)
 		formatString: 0.00%
 
 	column 'Horizon'

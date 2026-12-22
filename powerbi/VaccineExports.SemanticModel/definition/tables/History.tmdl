@@ -1,7 +1,7 @@
 table 'History'
 
 	/// Actual less the selected estimate in USD millions.
-	measure 'Signed error' = VAR h = [Active step] RETURN CALCULATE(MAX(History[Difference]),History[Step]=h)
+	measure 'Signed error' = VAR h = [Active step] RETURN CALCULATE(MAX('History'[Difference]),'History'[Step]=h)
 		formatString: #,0.00
 
 	column 'Target'

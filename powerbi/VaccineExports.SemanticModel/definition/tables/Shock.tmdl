@@ -1,7 +1,7 @@
 table 'Shock'
 
 	/// The default reduction is 30 percent.
-	measure 'Rate' = IF(NOT ISFILTERED(Shock[Reduction]), 0.30, IF(HASONEVALUE(Shock[Reduction]), VALUE(SUBSTITUTE(SELECTEDVALUE(Shock[Reduction]), "%", ""))/100))
+	measure 'Rate' = IF(NOT ISFILTERED('Shock'[Reduction]), 0.30, IF(HASONEVALUE('Shock'[Reduction]), VALUE(SUBSTITUTE(SELECTEDVALUE('Shock'[Reduction]), "%", ""))/100))
 		formatString: 0.00%
 
 	column 'Reduction'

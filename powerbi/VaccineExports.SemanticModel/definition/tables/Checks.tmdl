@@ -1,23 +1,23 @@
 table 'Checks'
 
 	/// Includes April comparisons that use March.
-	measure 'Flags' = SUM(Checks[FlagCount])
+	measure 'Flags' = SUM('Checks'[FlagCount])
 		formatString: 0
 
 	/// Peak residual for the selected review window.
-	measure 'Peak residual' = MAXX(Checks,ABS(Checks[Residual]))
+	measure 'Peak residual' = MAXX('Checks', ABS('Checks'[Residual]))
 		formatString: #,0.00
 
 	/// Month gap for the selected review window.
-	measure 'Month gap' = MAX(Checks[Residual])
+	measure 'Month gap' = MAX('Checks'[Residual])
 		formatString: #,0.00
 
 	/// Cumulative gap for the selected review window.
-	measure 'Cumulative gap' = MAX(Checks[Gap])
+	measure 'Cumulative gap' = MAX('Checks'[Gap])
 		formatString: #,0.00
 
 	/// Flagged months for the selected review window.
-	measure 'Flagged months' = COUNTROWS(FILTER(Checks,Checks[FlagCount]>0))+0
+	measure 'Flagged months' = SUMX('Checks', IF('Checks'[FlagCount] > 0, 1, 0))
 		formatString: 0
 
 	column 'Month'

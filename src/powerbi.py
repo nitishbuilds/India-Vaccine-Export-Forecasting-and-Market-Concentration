@@ -46,6 +46,13 @@ def obj(**kwargs):
     ]
 
 
+def control_text(**properties):
+    # Desktop reads button and navigator labels from the default state.
+    state = {"selector": {"id": "default"}, **obj(**properties)[0]}
+    # An action button also needs its visibility switch outside the state.
+    return [*obj(show=properties["show"]), state] if "show" in properties else [state]
+
+
 def mvalue(x):
     if x is None or (isinstance(x, float) and math.isnan(x)):
         return "null"
@@ -125,7 +132,6 @@ def measure(name, expr, fmt=FMT, note=None):
 
 
 def semantic(m, p, s, q, a, scores, errors, forecasts, ledger):
-    window = p[0]["period"]
     m.table(
         "Review",
         "Ending Total Prior Net Five Concentration Leader",
@@ -133,13 +139,15 @@ def semantic(m, p, s, q, a, scores, errors, forecasts, ledger):
         [
             measure(
                 "Window end",
-                f'IF(NOT ISFILTERED(Review[Ending]), "{window}", SELECTEDVALUE(Review[Ending]))',
+                "IF(ISFILTERED('Review'[Ending]), SELECTEDVALUE('Review'[Ending]), MAX('Review'[Ending]))",
                 None,
                 "With cleared slicers the latest comparable period is active.",
             ),
             *[
                 measure(
-                    key, f"VAR w = [Window end] RETURN CALCULATE(MAX(Review[{col}]), Review[Ending] = w)", fmt
+                    key,
+                    f"VAR w = [Window end] RETURN CALCULATE(MAX('Review'[{col}]), 'Review'[Ending] = w)",
+                    fmt,
                 )
                 for key, col, fmt in [
                     ("Exports", "Total", FMT),
@@ -163,7 +171,8 @@ def semantic(m, p, s, q, a, scores, errors, forecasts, ledger):
         ],
         [
             measure(
-                "Contribution", "VAR w = [Window end] RETURN CALCULATE(SUM(Bridge[Change]), Bridge[Ending] = w)"
+                "Contribution",
+                "VAR w = [Window end] RETURN CALCULATE(SUM('Bridge'[Change]), 'Bridge'[Ending] = w)",
             )
         ],
     )
@@ -174,7 +183,7 @@ def semantic(m, p, s, q, a, scores, errors, forecasts, ledger):
         [
             measure(
                 "Monthly YoY",
-                "VAR w = [Window end] RETURN CALCULATE(MAX(Trend[Growth]), Trend[Ending] = w)",
+                "VAR w = [Window end] RETURN CALCULATE(MAX('Trend'[Growth]), 'Trend'[Ending] = w)",
                 PCT,
             )
         ],
@@ -186,7 +195,7 @@ def semantic(m, p, s, q, a, scores, errors, forecasts, ledger):
         [
             measure(
                 "Focus",
-                "IF(ISFILTERED(Choice[Destination]), SELECTEDVALUE(Choice[Destination]), [Leader name])",
+                "IF(ISFILTERED('Choice'[Destination]), SELECTEDVALUE('Choice'[Destination]), [Leader name])",
                 None,
                 "The leading destination is the default. Multiple choices give a blank.",
             )
@@ -199,7 +208,7 @@ def semantic(m, p, s, q, a, scores, errors, forecasts, ledger):
         [
             measure(
                 "Rate",
-                'IF(NOT ISFILTERED(Shock[Reduction]), 0.30, IF(HASONEVALUE(Shock[Reduction]), VALUE(SUBSTITUTE(SELECTEDVALUE(Shock[Reduction]), "%", ""))/100))',
+                """IF(NOT ISFILTERED('Shock'[Reduction]), 0.30, IF(HASONEVALUE('Shock'[Reduction]), VALUE(SUBSTITUTE(SELECTEDVALUE('Shock'[Reduction]), "%", ""))/100))""",
                 PCT,
                 "The default reduction is 30 percent.",
             )
@@ -212,12 +221,12 @@ def semantic(m, p, s, q, a, scores, errors, forecasts, ledger):
         [
             measure(
                 "Share",
-                "VAR w = [Window end] RETURN CALCULATE(MAX(Markets[Fraction]), Markets[Ending] = w)",
+                "VAR w = [Window end] RETURN CALCULATE(MAX('Markets'[Fraction]), 'Markets'[Ending] = w)",
                 PCT,
             ),
             measure(
                 "Selected share",
-                "VAR dest = [Focus] RETURN CALCULATE([Share], REMOVEFILTERS(Markets[Destination]), Markets[Destination] = dest)",
+                "VAR dest = [Focus] RETURN CALCULATE([Share], REMOVEFILTERS('Markets'[Destination]), 'Markets'[Destination] = dest)",
                 PCT,
                 "Ranking selections never change the national denominator.",
             ),
@@ -235,7 +244,7 @@ def semantic(m, p, s, q, a, scores, errors, forecasts, ledger):
         [
             measure(
                 "National value",
-                'IF(SELECTEDVALUE(CaseList[CaseName])="Published", [Exports], [Scenario total])',
+                """SWITCH(SELECTEDVALUE('CaseList'[CaseName]), "Published", [Exports], "Scenario", [Scenario total])""",
             )
         ],
     )
@@ -260,13 +269,15 @@ def semantic(m, p, s, q, a, scores, errors, forecasts, ledger):
         [
             measure(
                 "Active step",
-                'IF(ISFILTERED(Steps[Horizon]), SELECTEDVALUE(Steps[Horizon]), "3")',
+                """IF(ISFILTERED('Steps'[Horizon]), SELECTEDVALUE('Steps'[Horizon]), "3")""",
                 None,
                 "Cards and errors default to step three.",
             ),
             *[
                 measure(
-                    key, f"VAR h = [Active step] RETURN CALCULATE(MAX(Steps[{col}]), Steps[Horizon] = h)", fmt
+                    key,
+                    f"VAR h = [Active step] RETURN CALCULATE(MAX('Steps'[{col}]), 'Steps'[Horizon] = h)",
+                    fmt,
                 )
                 for key, col, fmt in [
                     ("Estimate", "PointValue", FMT),
@@ -292,7 +303,7 @@ def semantic(m, p, s, q, a, scores, errors, forecasts, ledger):
         "Month Observed Projected P10 P90",
         series,
         [
-            measure(k, f"MAX(Outlook[{col}])", FMT, "Index where the last actual month is 100.")
+            measure(k, f"MAX('Outlook'[{col}])", FMT, "Index where the last actual month is 100.")
             for k, col in [
                 ("Actual", "Observed"),
                 ("Estimate index", "Projected"),
@@ -308,7 +319,7 @@ def semantic(m, p, s, q, a, scores, errors, forecasts, ledger):
         [
             measure(
                 "Signed error",
-                "VAR h = [Active step] RETURN CALCULATE(MAX(History[Difference]),History[Step]=h)",
+                "VAR h = [Active step] RETURN CALCULATE(MAX('History'[Difference]),'History'[Step]=h)",
                 FMT,
                 "Actual less the selected estimate in USD millions.",
             )
@@ -319,11 +330,11 @@ def semantic(m, p, s, q, a, scores, errors, forecasts, ledger):
         "Month YearKey FlagCount Residual Gap CountPositive",
         [[r.period, r.period[:4], r.flags, r.monthly_gap, r.ytd_gap, r.positive] for r in q.itertuples()],
         [
-            measure("Flags", "SUM(Checks[FlagCount])", "0", "Includes April comparisons that use March."),
-            measure("Peak residual", "MAXX(Checks,ABS(Checks[Residual]))"),
-            measure("Month gap", "MAX(Checks[Residual])"),
-            measure("Cumulative gap", "MAX(Checks[Gap])"),
-            measure("Flagged months", "COUNTROWS(FILTER(Checks,Checks[FlagCount]>0))+0", "0"),
+            measure("Flags", "SUM('Checks'[FlagCount])", "0", "Includes April comparisons that use March."),
+            measure("Peak residual", "MAXX('Checks', ABS('Checks'[Residual]))"),
+            measure("Month gap", "MAX('Checks'[Residual])"),
+            measure("Cumulative gap", "MAX('Checks'[Gap])"),
+            measure("Flagged months", "SUMX('Checks', IF('Checks'[FlagCount] > 0, 1, 0))", "0"),
         ],
     )
     m.table(
@@ -333,9 +344,9 @@ def semantic(m, p, s, q, a, scores, errors, forecasts, ledger):
         [
             measure(
                 "Source difference",
-                "CALCULATE(MAX(Sources[Gap]),TREATAS(VALUES(Checks[YearKey]),Sources[YearKey]))",
+                "CALCULATE(MAX('Sources'[Gap]), KEEPFILTERS(TREATAS(VALUES('Checks'[YearKey]), 'Sources'[YearKey])))",
                 "0.00000",
-                "TradeStat less WITS in USD millions for full years.",
+                "Intersect the selected years with the axis year for each TradeStat less WITS gap.",
             )
         ],
     )
@@ -348,7 +359,7 @@ def semantic(m, p, s, q, a, scores, errors, forecasts, ledger):
             [
                 measure(
                     "Live MAE",
-                    "VAR h = [Active step] RETURN CALCULATE(AVERAGE(Live[AbsoluteError]),Live[Step]=h)",
+                    "VAR h = [Active step] RETURN CALCULATE(AVERAGE('Live'[AbsoluteError]),'Live'[Step]=h)",
                 )
             ],
         )
@@ -373,12 +384,14 @@ class Page:
             ),
             DEF + "page/2.0.0",
         )
-        self.add("pageNavigator", "", (24, 10, 1130, 48), objects={"text": obj(fontSize=12, fontColor=INK)})
+        self.add(
+            "pageNavigator", "", (24, 10, 1130, 48), objects={"text": control_text(fontSize=12, fontColor=INK)}
+        )
         self.add(
             "actionButton",
             "",
             (1170, 10, 166, 48),
-            objects={"text": obj(show=True, text="Clear slicers", fontSize=12)},
+            objects={"text": control_text(show=True, text="Clear slicers", fontSize=12)},
             link=obj(show=True, type="ClearAllSlicers"),
         )
 

@@ -42,6 +42,9 @@
     "objects": {
       "text": [
         {
+          "selector": {
+            "id": "default"
+          },
           "properties": {
             "fontSize": {
               "expr": {

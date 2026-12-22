@@ -1,7 +1,7 @@
 table 'CaseList'
 
 	/// National value for the selected review window.
-	measure 'National value' = IF(SELECTEDVALUE(CaseList[CaseName])="Published", [Exports], [Scenario total])
+	measure 'National value' = SWITCH(SELECTEDVALUE('CaseList'[CaseName]), "Published", [Exports], "Scenario", [Scenario total])
 		formatString: #,0.00
 
 	column 'CaseName'

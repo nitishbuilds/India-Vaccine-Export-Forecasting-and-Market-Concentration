@@ -1,19 +1,19 @@
 table 'Outlook'
 
 	/// Index where the last actual month is 100.
-	measure 'Actual' = MAX(Outlook[Observed])
+	measure 'Actual' = MAX('Outlook'[Observed])
 		formatString: #,0.00
 
 	/// Index where the last actual month is 100.
-	measure 'Estimate index' = MAX(Outlook[Projected])
+	measure 'Estimate index' = MAX('Outlook'[Projected])
 		formatString: #,0.00
 
 	/// Index where the last actual month is 100.
-	measure 'Lower' = MAX(Outlook[P10])
+	measure 'Lower' = MAX('Outlook'[P10])
 		formatString: #,0.00
 
 	/// Index where the last actual month is 100.
-	measure 'Upper' = MAX(Outlook[P90])
+	measure 'Upper' = MAX('Outlook'[P90])
 		formatString: #,0.00
 
 	column 'Month'

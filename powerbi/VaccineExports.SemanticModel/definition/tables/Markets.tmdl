@@ -1,11 +1,11 @@
 table 'Markets'
 
 	/// Share for the selected review window.
-	measure 'Share' = VAR w = [Window end] RETURN CALCULATE(MAX(Markets[Fraction]), Markets[Ending] = w)
+	measure 'Share' = VAR w = [Window end] RETURN CALCULATE(MAX('Markets'[Fraction]), 'Markets'[Ending] = w)
 		formatString: 0.00%
 
 	/// Ranking selections never change the national denominator.
-	measure 'Selected share' = VAR dest = [Focus] RETURN CALCULATE([Share], REMOVEFILTERS(Markets[Destination]), Markets[Destination] = dest)
+	measure 'Selected share' = VAR dest = [Focus] RETURN CALCULATE([Share], REMOVEFILTERS('Markets'[Destination]), 'Markets'[Destination] = dest)
 		formatString: 0.00%
 
 	/// Exposure for the selected review window.

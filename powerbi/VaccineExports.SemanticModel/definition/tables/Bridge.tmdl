@@ -1,7 +1,7 @@
 table 'Bridge'
 
 	/// Contribution for the selected review window.
-	measure 'Contribution' = VAR w = [Window end] RETURN CALCULATE(SUM(Bridge[Change]), Bridge[Ending] = w)
+	measure 'Contribution' = VAR w = [Window end] RETURN CALCULATE(SUM('Bridge'[Change]), 'Bridge'[Ending] = w)
 		formatString: #,0.00
 
 	column 'Ending'

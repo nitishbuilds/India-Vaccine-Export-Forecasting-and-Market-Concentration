@@ -1,7 +1,7 @@
 table 'Trend'
 
 	/// Monthly YoY for the selected review window.
-	measure 'Monthly YoY' = VAR w = [Window end] RETURN CALCULATE(MAX(Trend[Growth]), Trend[Ending] = w)
+	measure 'Monthly YoY' = VAR w = [Window end] RETURN CALCULATE(MAX('Trend'[Growth]), 'Trend'[Ending] = w)
 		formatString: 0.00%
 
 	column 'Month'
