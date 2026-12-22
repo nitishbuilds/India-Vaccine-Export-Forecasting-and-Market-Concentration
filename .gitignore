@@ -1,0 +1,12 @@
+.cache/
+.private/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.pbi/
+*.pbix
+*.abf
+~$*
+*.html
+.env
