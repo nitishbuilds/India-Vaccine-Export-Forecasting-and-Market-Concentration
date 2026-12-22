@@ -145,7 +145,7 @@ def collect(saved=None, fresh=False):
     else:
         end,release=fetch()
         order=[pd.Period(d,'M') for d in ['2018-01','2022-03','2022-04','2024-03','2024-04']]+[end]
-    check(end < pd.Timestamp.now(tz='UTC').to_period('M'), 'Partial calendar month')
+    check(end < pd.Period(datetime.now(timezone.utc).strftime('%Y-%m'),'M'), 'Partial calendar month')
     folder=CACHE/release.replace('/','-')
     folder.mkdir(exist_ok=True)
     records,refs,manifest={},{},[]
