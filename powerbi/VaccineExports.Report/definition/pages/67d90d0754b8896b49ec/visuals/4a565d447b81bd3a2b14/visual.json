@@ -47,7 +47,7 @@
               {
                 "textRuns": [
                   {
-                    "value": "Step 3 coverage  64%  |  Use a broad range for planning",
+                    "value": "Coverage by step    1 (72.73%)    2 (68.18%)    3 (63.64%)  |  Use a broad range for planning",
                     "textStyle": {
                       "fontSize": "16pt",
                       "color": "#24539B",

@@ -185,11 +185,16 @@ def test_model_numbers_and_window_alignment():
 
     def rows(name):
         table = ROOT / "powerbi/VaccineExports.SemanticModel/definition/tables" / (name + ".tmdl")
-        return [
-            json.loads("[" + s + "]")
-            for s in re.findall(r"^\s*\{([^{}]+)\},?$", table.read_text(encoding="utf8"), re.M)
-        ]
+        text = table.read_text(encoding="utf8")
+        if name == "Checks":
+            text = re.sub(
+                r"#date\((\d{4}), (\d{1,2}), 1\)",
+                lambda m: f'"{m[1]}-{int(m[2]):02d}"',
+                text,
+            )
+        return [json.loads("[" + s + "]") for s in re.findall(r"^\s*\{([^{}]+)\},?$", text, re.M)]
 
+    assert rows("Shock") == [[v / 100] for v in range(0, 101, 5)]
     reviews = rows("Review")
     concentration = pd.read_csv(ROOT / "reports/concentration.csv").set_index("period")
     markets = rows("Markets")
@@ -213,6 +218,7 @@ def test_model_numbers_and_window_alignment():
         assert sum(x[1] for x in selected[:5]) == pytest.approx(top5)
     for row, issue in zip(rows("Steps"), ledger[-3:], strict=True):
         assert row[:2] == [str(issue["h"]), issue["method"]]
+        assert row[-1] == pytest.approx(issue["coverage"])
         assert row[2:5] == pytest.approx([issue["point"], issue["low"], issue["high"]])
     checks = rows("Checks")
     quality = pd.read_csv(ROOT / "reports/quality.csv")

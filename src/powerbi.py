@@ -2,6 +2,7 @@
 
 import json
 import math
+from datetime import date
 from hashlib import sha256
 
 BASE = "https://developer.microsoft.com/json-schemas/fabric/"
@@ -56,6 +57,8 @@ def control_text(**properties):
 def mvalue(x):
     if x is None or (isinstance(x, float) and math.isnan(x)):
         return "null"
+    if isinstance(x, date):
+        return f"#date({x.year}, {x.month}, {x.day})"
     if isinstance(x, str):
         return '"' + x.replace('"', '""') + '"'
     return str(round(float(x), 10))
@@ -74,7 +77,7 @@ class Model:
         )
         (self.folder / "database.tmdl").write_text("database\n\tcompatibilityLevel: 1601\n")
 
-    def table(self, name, columns, rows, measures=()):
+    def table(self, name, columns, rows, measures=(), *, formats=None):
         # Disconnected grains prevent a destination filter changing a national metric.
         self.tables.append(name)
         body = [f"table '{name}'"]
@@ -87,17 +90,24 @@ class Model:
         types = []
         for j, col in enumerate(cols):
             self.fields[name + "." + col] = name, "Column"
-            numeric = any(isinstance(r[j], (int, float)) for r in rows if r[j] is not None)
-            types.append(col + " = " + ("nullable number" if numeric else "text"))
+            if any(isinstance(r[j], date) for r in rows):
+                m_type, model_type = "date", "dateTime"
+            elif any(isinstance(r[j], (int, float)) for r in rows):
+                m_type, model_type = "nullable number", "double"
+            else:
+                m_type, model_type = "text", "string"
+            types.append(col + " = " + m_type)
             body.extend(
                 [
                     "",
                     f"\tcolumn '{col}'",
-                    "\t\tdataType: " + ("double" if numeric else "string"),
+                    "\t\tdataType: " + model_type,
                     "\t\tsummarizeBy: none",
                     "\t\tsourceColumn: " + col,
                 ]
             )
+            if formats and col in formats:
+                body.append("\t\tformatString: " + formats[col])
         records = ",\n".join("\t\t\t\t\t{" + ", ".join(map(mvalue, r)) + "}" for r in rows)
         body.extend(
             [
@@ -204,15 +214,16 @@ def semantic(m, p, s, q, a, scores, errors, forecasts, ledger):
     m.table(
         "Shock",
         "Reduction",
-        [[f"{v}%"] for v in range(0, 101, 5)],
+        [[v / 100] for v in range(0, 101, 5)],
         [
             measure(
                 "Rate",
-                """IF(NOT ISFILTERED('Shock'[Reduction]), 0.30, IF(HASONEVALUE('Shock'[Reduction]), VALUE(SUBSTITUTE(SELECTEDVALUE('Shock'[Reduction]), "%", ""))/100))""",
+                "IF(ISFILTERED('Shock'[Reduction]), SELECTEDVALUE('Shock'[Reduction]), 0.30)",
                 PCT,
                 "The default reduction is 30 percent.",
             )
         ],
+        formats={"Reduction": "0%"},
     )
     m.table(
         "Markets",
@@ -328,7 +339,10 @@ def semantic(m, p, s, q, a, scores, errors, forecasts, ledger):
     m.table(
         "Checks",
         "Month YearKey FlagCount Residual Gap CountPositive",
-        [[r.period, r.period[:4], r.flags, r.monthly_gap, r.ytd_gap, r.positive] for r in q.itertuples()],
+        [
+            [date.fromisoformat(r.period + "-01"), r.period[:4], r.flags, r.monthly_gap, r.ytd_gap, r.positive]
+            for r in q.itertuples()
+        ],
         [
             measure("Flags", "SUM('Checks'[FlagCount])", "0", "Includes April comparisons that use March."),
             measure("Peak residual", "MAXX('Checks', ABS('Checks'[Residual]))"),
@@ -336,6 +350,7 @@ def semantic(m, p, s, q, a, scores, errors, forecasts, ledger):
             measure("Cumulative gap", "MAX('Checks'[Gap])"),
             measure("Flagged months", "SUMX('Checks', IF('Checks'[FlagCount] > 0, 1, 0))", "0"),
         ],
+        formats={"Month": "yyyy-MM"},
     )
     m.table(
         "Sources",
@@ -482,7 +497,7 @@ class Page:
                 },
             )
 
-    def chart(self, side, kind, title, axis, values, sort=None, short=False, tools=None):
+    def chart(self, side, kind, title, axis, values, sort=None, short=False, tools=None, continuous=False):
         roles = {"Category": [axis], "Y": values}
         if tools:
             roles["Tooltips"] = tools
@@ -491,13 +506,15 @@ class Page:
             "categoryAxis": obj(show=True, fontSize=10),
             "valueAxis": obj(show=True, labelDisplayUnits=1, fontSize=10),
         }
+        if continuous:
+            props["categoryAxis"] = obj(show=True, fontSize=10, axisType="Scalar")
         if kind == "lineChart":
-            props["lineStyles"] = obj(showMarker=True, strokeWidth=2)
+            props["lineStyles"] = obj(showMarker=not continuous, strokeWidth=2)
             if len(values) > 1:
                 props["lineStyles"] += [
                     dict(
                         selector={"metadata": self.model.project(key)["queryRef"]},
-                        **obj(lineStyle="dashed" if j == 1 else "dotted", showMarker=True)[0],
+                        **obj(lineStyle="dashed" if j == 1 else "dotted", showMarker=not continuous)[0],
                     )
                     for j, key in enumerate(values[1:], 1)
                 ]
@@ -630,9 +647,10 @@ def report(folder, p, s, q, a, scores, errors, forecasts, ledger, release):
         ["National value"],
     )
     last = forecasts[-1]
+    coverage = "    ".join(f"{f['h']} ({f['coverage']:.2%})" for f in forecasts)
     outlook.header(
         [
-            f"Step 3 coverage  {last['coverage']:.0%}  |  "
+            f"Coverage by step    {coverage}  |  "
             + (
                 "All targets elapsed at issue"
                 if last["timing"] == "Elapsed estimate"
@@ -696,6 +714,7 @@ def report(folder, p, s, q, a, scores, errors, forecasts, ledger, release):
         "Checks.Month",
         ["Month gap", "Cumulative gap"],
         tools=["Flags"],
+        continuous=True,
     )
     quality.chart(
         1,

@@ -148,3 +148,32 @@ def test_control_states():
                 link = visual["visualContainerObjects"]["visualLink"][0]["properties"]
                 assert link["type"]["expr"]["Literal"]["Value"] == "'ClearAllSlicers'"
         assert controls == {"pageNavigator", "actionButton"}
+
+
+def test_forecast_summary_and_quality_axis():
+    pages = BI / DEFINITION / "pages"
+    order = json.loads((pages / "pages.json").read_text())["pageOrder"]
+
+    def visual(index, kind):
+        for file in (pages / order[index]).glob("visuals/*/visual.json"):
+            item = json.loads(file.read_text(encoding="utf8"))["visual"]
+            if item["visualType"] == kind:
+                return item
+        pytest.fail(f"Missing {kind} on page {index + 1}")
+
+    paragraphs = visual(2, "textbox")["objects"]["general"][0]["properties"]["paragraphs"]
+    header = paragraphs[0]["textRuns"][0]["value"]
+    ledger = json.loads((BI.parent / "reports/ledger.json").read_text())
+    for step in ledger[-3:]:
+        assert f"{step['h']} ({step['coverage']:.2%})" in header
+
+    chart = visual(3, "lineChart")
+    assert chart["query"]["queryState"]["Category"]["projections"][0]["queryRef"] == "Checks.Month"
+    axis = chart["objects"]["categoryAxis"][0]["properties"]
+    assert axis["axisType"]["expr"]["Literal"]["Value"] == "'Scalar'"
+    checks = (BI / TABLES / "Checks.tmdl").read_text(encoding="utf8")
+    assert "column 'Month'\n\t\tdataType: dateTime" in checks
+    assert "Month = date," in checks
+    shock = (BI / TABLES / "Shock.tmdl").read_text(encoding="utf8")
+    assert "column 'Reduction'\n\t\tdataType: double" in shock
+    assert "formatString: 0%\n" in shock
